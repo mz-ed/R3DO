@@ -62,7 +62,7 @@ private:
     Display* dpy_ = nullptr;
     Window win_ = 0;
     int screen_ = 0;
-    bool visible_ = false;          // animation panel visibility
+    bool visible_ = true;          // animation panel visibility
     bool save_modal_open_ = false;
     bool hmap_modal_open_ = false;
     bool hooked_ = false;           // event hook registered

@@ -114,19 +114,42 @@ void run_editor(Grid& grid, Camera& cam, DisplayWin& display,
         // so the panel shows a warning instead of silently animating nothing.
         int free_count = (int)grid.free_objects().size();
         for (auto& ci : animator->clips) {
-            if ((ci.target.type == AnimTarget::FREE_OBJECT ||
-                 ci.target.type == AnimTarget::FREE_BONE) &&
-                (ci.target.free_idx < 0 || ci.target.free_idx >= free_count))
-                ci.target.free_idx = -1;
+            // Retarget a clip whose target was never bound (e.g. NEW CLIP with
+            // no objects yet) to the first free object; never reset a valid
+            // index so deleted/re-added objects revive their clips.
+            if (ci.target.type == AnimTarget::NONE && free_count > 0) {
+                ci.target.type = AnimTarget::FREE_OBJECT;
+                ci.target.free_idx = 0;
+                ci.target.bone = -1;
+                ci.base_snapped = false;
+            }
+            if (ci.target.type == AnimTarget::FREE_OBJECT) {
+                int new_idx = free_count > 0 ? 0 : -1;
+                if (ci.target.free_idx != new_idx || ci.target.bone != -1) {
+                    ci.target.free_idx = new_idx;
+                    ci.target.bone = -1;
+                    ci.base_snapped = false;
+                }
+            }
             if (ci.target.type == AnimTarget::FREE_BONE) {
+                int new_idx = free_count > 0 ? 0 : -1;
+                bool changed = ci.target.free_idx != new_idx || ci.target.bone != -1;
+                if (changed) {
+                    ci.target.free_idx = new_idx;
+                    ci.target.bone = -1;
+                    ci.base_snapped = false;
+                }
                 const Skeleton* sk =
                     (ci.target.free_idx >= 0 &&
-                     ci.target.free_idx < (int)grid.free_objects().size())
+                     ci.target.free_idx < free_count)
                         ? grid.free_objects()[(size_t)ci.target.free_idx]->skeleton()
                         : nullptr;
                 if (!sk || ci.target.bone < 0 ||
-                    ci.target.bone >= (int)sk->bones.size())
+                    ci.target.bone >= (int)sk->bones.size()) {
+                    ci.target.type = AnimTarget::FREE_OBJECT;
                     ci.target.bone = -1;
+                    ci.base_snapped = false;
+                }
             }
         }
     };
@@ -137,8 +160,9 @@ void run_editor(Grid& grid, Camera& cam, DisplayWin& display,
         auto& fobjs = grid.free_objects();
         for (auto& ci : animator->clips) {
             const AnimTarget& tg = ci.target;
+            Hittable* obj;
             if (tg.type == AnimTarget::NONE) continue;
-            Hittable* obj = nullptr;
+            obj = nullptr;
             if (tg.type == AnimTarget::FREE_OBJECT) {
                 if (tg.free_idx < 0 || tg.free_idx >= (int)fobjs.size()) continue;
                 obj = fobjs[(size_t)tg.free_idx].get();
@@ -150,6 +174,7 @@ void run_editor(Grid& grid, Camera& cam, DisplayWin& display,
                     continue;
             } else if (tg.type == AnimTarget::CELL) {
                 obj = grid.get(tg.i, tg.j, tg.k);
+            } else if (tg.type == AnimTarget::CAMERA) {
             }
 
             // Camera clips snap their pose base on first apply. Object clips
@@ -195,7 +220,8 @@ void run_editor(Grid& grid, Camera& cam, DisplayWin& display,
                 continue;
             }
 
-            obj->set_anim_offset(dp);
+            Vec3 base = obj->get_center() - obj->anim_offset();
+            obj->set_anim_offset(dp - base);
             obj->set_anim_rot(ci.clip.evaluate(AnimProperty::Rotation, t) + dr);
             obj->set_anim_scale(ci.clip.evaluate(AnimProperty::Scale, t));
             obj->set_anim_tint(ci.clip.evaluate(AnimProperty::Color, t));

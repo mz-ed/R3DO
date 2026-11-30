@@ -266,9 +266,9 @@ void NkUI::draw_anim_panel(Animator& anim, Camera& cam,
                 }
                 return;
             }
-            // Live base: the object's current offset IS its animation value
+            // Live base: object Position keys are absolute world positions
             // (drag/buttons/base edits move the base, not the offset).
-            Vec3 v = o->anim_offset();
+            Vec3 v = o->get_center();
             key_x_ = (float)v.x; key_y_ = (float)v.y; key_z_ = (float)v.z;
             sel_prop_ = 0; // Position
         };
@@ -336,6 +336,8 @@ void NkUI::draw_anim_panel(Animator& anim, Camera& cam,
         nk_layout_row_dynamic(ctx_, 22, 2);
         if (nk_button_label(ctx_, "+ KEY")) {
             AnimationClip& c = cli.clip;
+            if (sel_prop_ == 0 && !c.get_track(AnimProperty::Position))
+                sync_key();
             c.add_keyframe((AnimProperty)sel_prop_, key_time_,
                            Vec3(key_x_, key_y_, key_z_), (InterpolationType)sel_interp_);
             anim.update_max_time();
