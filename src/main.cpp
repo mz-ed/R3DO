@@ -584,12 +584,11 @@ void run_editor(Grid& grid, Camera& cam, DisplayWin& display,
         if (display.mouse_released()) {
             display.clear_mouse_released();
             bool over_panel = nkui.hit(display.mouse_press_x(), display.mouse_press_y());
-            if (!over_panel && gizmo_dragged) {
-                // Commit the gizmo drag (or a grab with no motion): undo was
-                // snapshotted at grab time and deletion is suppressed so a
-                // plain click on an object never deletes it.
-                gizmo_dragged = false;
-                if (ui.is_dragging()) ui.end_drag();
+            if (!over_panel && ui.is_dragging()) {
+                // Commit any active drag (gizmo axis drag or bone joint drag):
+                // undo was snapshotted at grab time and deletion is suppressed
+                // so a plain click on an object never deletes it.
+                ui.end_drag();
                 autosave();
             } else if (!over_panel && !ui.is_sculpt_mode() &&
                        display.mouse_button() == 1) {
